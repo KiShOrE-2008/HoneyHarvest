@@ -1,0 +1,65 @@
+name: honeyharvest
+
+# Passwords come from .env (MQTT_PW_*). Compose stops with an error if one is missing.
+
+networks:
+  farm_net:            # the farm LAN: no internet
+    internal: true
+    ipam:
+      config: [{ subnet: 172.30.0.0/24 }]
+  mgmt_net:            # monitoring / control plane: no internet, no Red Agent
+    internal: true
+    ipam:
+      config: [{ subnet: 172.31.0.0/24 }]
+
+volumes:
+  broker_data:
+  broker_log:
+  hh_data:             # SQLite + logs (stays on the Linux drive)
+
+services:
+  broker:
+    build: ./broker
+    image: honeyharvest/broker:dev
+    environment:
+      MQTT_PW_CONTROLLER: ${MQTT_PW_CONTROLLER:?set MQTT_PW_CONTROLLER in .env}
+      MQTT_PW_OBSERVER: ${MQTT_PW_OBSERVER:?set MQTT_PW_OBSERVER in .env}
+      MQTT_PW_SOIL_01: ${MQTT_PW_SOIL_01:?set MQTT_PW_SOIL_01 in .env}
+      MQTT_PW_PUMP_01: ${MQTT_PW_PUMP_01:?set MQTT_PW_PUMP_01 in .env}
+      MQTT_PW_WEATHER_01: ${MQTT_PW_WEATHER_01:?set MQTT_PW_WEATHER_01 in .env}
+      MQTT_PW_GREENHOUSE_01: ${MQTT_PW_GREENHOUSE_01:?set MQTT_PW_GREENHOUSE_01 in .env}
+    volumes:
+      - broker_data:/mosquitto/data
+      - broker_log:/mosquitto/log
+    networks:
+      farm_net: { ipv4_address: 172.30.0.10 }
+      mgmt_net: { ipv4_address: 172.31.0.10 }
+    healthcheck:
+      test: ["CMD", "/healthcheck.sh"]
+      interval: 5s
+      timeout: 6s
+      retries: 10
+    restart: unless-stopped
+
+  # Phase 1 checks: run with  docker compose --profile test run --rm tester
+  tester:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+      args: { SERVICE_DIR: tests }
+    image: honeyharvest/tester:dev
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/integration"]
+    environment:
+      HH_INTEGRATION: "1"
+      MQTT_HOST: broker
+      MQTT_PORT: "1883"
+      MQTT_PW_CONTROLLER: ${MQTT_PW_CONTROLLER}
+      MQTT_PW_OBSERVER: ${MQTT_PW_OBSERVER}
+      MQTT_PW_SOIL_01: ${MQTT_PW_SOIL_01}
+      MQTT_PW_PUMP_01: ${MQTT_PW_PUMP_01}
+    depends_on:
+      broker: { condition: service_healthy }
+    networks:
+      farm_net: { ipv4_address: 172.30.0.90 }
+      mgmt_net: { ipv4_address: 172.31.0.90 }

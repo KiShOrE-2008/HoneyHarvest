@@ -1,0 +1,21 @@
+# Secrets: never commit real keys or passwords
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Runtime data (databases, logs, generated results)
+data/*
+!data/.gitkeep
+*.db
+
+# Generated reports
+reports/output/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

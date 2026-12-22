@@ -1,0 +1,19 @@
+# HoneyHarvest broker ACL (secure mode).
+# Device usernames equal their device_id, so %u limits each device to its own topics.
+
+# --- Devices: write own telemetry/status, read own cmd/config ---
+pattern write farm/+/%u/telemetry
+pattern write farm/+/%u/status
+pattern read farm/+/%u/cmd
+pattern read farm/+/%u/config
+
+# --- Farm simulator / irrigation controller ---
+user controller
+topic readwrite farm/#
+topic readwrite hh/events
+
+# --- Blue Agent and dashboard: read-only view of everything ---
+user observer
+topic read farm/#
+topic read hh/events
+topic read $SYS/#
